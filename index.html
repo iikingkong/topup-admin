@@ -184,29 +184,44 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 <section id="v-settings" hidden>
   <h1>ตั้งค่าร้าน</h1>
   <p class="shoplink">หน้าร้าน: <a href="https://iikingkong.github.io/topup/" target="_blank" rel="noopener">iikingkong.github.io/topup</a></p>
-  <h2>บัญชีรับเงิน</h2>
+
+  <h2>ร้าน</h2>
   <div class="card">
-    <p class="note" style="margin:0 0 12px">ต้องเป็นบัญชีที่ SMS เงินเข้าส่งไปมือถือ Android ที่ตั้งส่งต่อ SMS ไว้ · หน้าร้านจะเปิดรับออเดอร์เมื่อกรอกเลขบัญชีและชื่อบัญชีแล้ว</p>
     <div class="set">
       <label>ชื่อร้าน<input id="sName"></label>
-      <label>ธนาคาร<input id="sBank" placeholder="เช่น กสิกรไทย"></label>
-      <label>เลขบัญชี<input id="sAcc" inputmode="numeric" placeholder="xxx-x-xxxxx-x"></label>
-      <label>ชื่อบัญชี<input id="sAccName"></label>
-      <label>พร้อมเพย์ (เบอร์/เลขบัตร ไม่บังคับ — มีแล้วหน้าร้านจะแสดง QR ยอดตรง)<input id="sPP" inputmode="numeric"></label>
       <label>ประกาศหน้าร้าน (ไม่บังคับ)<textarea id="sNotice"></textarea></label>
     </div>
-    <label class="sw" style="margin-top:8px"><input type="checkbox" id="sOpen"> เปิดรับออเดอร์</label>
+    <label class="sw" style="margin-top:8px"><input type="checkbox" id="sOpen"> เปิดรับออเดอร์ (ต้องมีบัญชีรับเงินที่เปิดใช้อย่างน้อย 1 บัญชี)</label>
     <div><button class="pri" id="sSave">บันทึก</button><span class="okmsg" id="sMsg"></span></div>
   </div>
-  <h2>สินค้า</h2>
-  <div id="ptBox"></div>
+
+  <h2>บัญชีรับเงิน</h2>
+  <p class="note" style="margin:-4px 0 10px">ทุกบัญชีต้องส่ง SMS เงินเข้าไปที่มือถือ Android ที่ตั้งส่งต่อ SMS ไว้ ไม่งั้นระบบเช็กยอดอัตโนมัติไม่ได้</p>
+  <div id="bkBox"></div>
   <div class="card" style="margin-top:12px">
-    <b>เพิ่มสินค้า</b>
+    <b>เพิ่มบัญชี</b>
     <div class="set" style="margin-top:10px">
-      <label>เกม<input id="aGame" placeholder="เช่น ROV"></label>
-      <label>แพ็กเกจ<input id="aPk" placeholder="เช่น 115 คูปอง"></label>
-      <label>ราคา (บาท)<input id="aPrice" type="number" min="1" inputmode="decimal"></label>
-      <label>&nbsp;<button class="pri" id="aGo">เพิ่ม</button></label>
+      <label>ธนาคาร<input id="bBank" list="bankList" placeholder="เช่น กสิกรไทย"></label>
+      <label>เลขบัญชี<input id="bNo" inputmode="numeric"></label>
+      <label>ชื่อบัญชี<input id="bName"></label>
+      <label>พร้อมเพย์ (ไม่บังคับ — มีแล้วหน้าร้านแสดง QR ยอดตรง)<input id="bPP" inputmode="numeric"></label>
+      <label>&nbsp;<button class="pri" id="bGo">เพิ่มบัญชี</button></label>
+    </div>
+    <datalist id="bankList"><option>กสิกรไทย</option><option>ไทยพาณิชย์</option><option>กรุงเทพ</option><option>กรุงไทย</option><option>กรุงศรีอยุธยา</option><option>ทหารไทยธนชาต</option><option>ออมสิน</option><option>พร้อมเพย์</option></datalist>
+  </div>
+
+  <h2>เกมและอัตราแลก</h2>
+  <p class="note" style="margin:-4px 0 10px">อัตรา = จำนวนในเกมที่ได้ต่อ 1 บาท เช่น 3.2 → 100 บาท ได้ 320</p>
+  <div id="gmBox"></div>
+  <div class="card" style="margin-top:12px">
+    <b>เพิ่มเกม</b>
+    <div class="set" style="margin-top:10px">
+      <label>ชื่อเกม<input id="gName" placeholder="เช่น ROV"></label>
+      <label>หน่วยในเกม<input id="gCur" placeholder="เช่น คูปอง"></label>
+      <label>อัตรา (ต่อ 1 บาท)<input id="gRate" type="number" step="0.0001" min="0.0001" inputmode="decimal"></label>
+      <label>ขั้นต่ำ (บาท)<input id="gMin" type="number" min="1" value="10" inputmode="numeric"></label>
+      <label>สูงสุด (บาท)<input id="gMax" type="number" min="1" value="5000" inputmode="numeric"></label>
+      <label>&nbsp;<button class="pri" id="gGo">เพิ่มเกม</button></label>
     </div>
   </div>
 </section>
@@ -328,66 +343,52 @@ async function loadSettings(){
   try{
     SET=await rpc('admin_settings');
     const s=SET.shop||{};
-    $('#sName').value=s.shop_name||''; $('#sBank').value=s.bank_name||''; $('#sAcc').value=s.account_no||'';
-    $('#sAccName').value=s.account_name||''; $('#sPP').value=s.promptpay||''; $('#sNotice').value=s.notice||''; $('#sOpen').checked=!!s.is_open;
-    renderProducts();
+    $('#sName').value=s.shop_name||''; $('#sNotice').value=s.notice||''; $('#sOpen').checked=!!s.is_open;
+    renderBanks(); renderGames();
   }catch(e){ banner('โหลดตั้งค่าไม่สำเร็จ: '+errMsg(e)); }
 }
-function renderProducts(){
-  const ps=(SET&&SET.products)||[];
-  $('#ptBox').innerHTML=ps.length?`<table class="stack pt"><thead><tr><th>เกม</th><th>แพ็กเกจ</th><th>ราคา</th><th>ลำดับ</th><th>ขาย</th><th></th></tr></thead><tbody>${ps.map(p=>`<tr data-pid="${Number(p.id)}"><td><input class="pg" value="${esc(p.game)}"></td><td><input class="pp" value="${esc(p.package)}"></td><td class="n"><input class="pr" type="number" min="1" step="0.01" value="${esc(p.price)}"></td><td class="n"><input class="ps" type="number" value="${esc(p.sort)}"></td><td><input class="pa" type="checkbox" ${p.active?'checked':''}></td><td><div class="act"><button data-psave>บันทึก</button><button data-pdel>ลบ</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="card empty">ยังไม่มีสินค้า</div>';
+const cb=(cls,v)=>`<input class="${cls}" type="checkbox" ${v?'checked':''}>`;
+const rowBtns='<div class="act"><button data-save>บันทึก</button><button data-del>ลบ</button></div>';
+function renderBanks(){
+  const bs=(SET&&SET.banks)||[];
+  $('#bkBox').innerHTML=bs.length?`<table class="stack pt" id="bkT"><thead><tr><th>ธนาคาร</th><th>เลขบัญชี</th><th>ชื่อบัญชี</th><th>พร้อมเพย์</th><th>เปิดใช้</th><th></th></tr></thead><tbody>${bs.map(b=>`<tr data-id="${Number(b.id)}"><td><input class="b1" list="bankList" value="${esc(b.bank)}"></td><td><input class="b2" value="${esc(b.account_no)}"></td><td><input class="b3" value="${esc(b.account_name)}"></td><td><input class="b4" value="${esc(b.promptpay)}"></td><td>${cb('ba',b.active)}</td><td>${rowBtns}</td></tr>`).join('')}</tbody></table>`:'<div class="card empty">ยังไม่มีบัญชีรับเงิน — หน้าร้านจะยังไม่เปิดรับออเดอร์</div>';
 }
+function renderGames(){
+  const gs=(SET&&SET.games)||[];
+  $('#gmBox').innerHTML=gs.length?`<table class="stack pt" id="gmT"><thead><tr><th>เกม</th><th>หน่วย</th><th>อัตรา/บาท</th><th>ขั้นต่ำ</th><th>สูงสุด</th><th>ลำดับ</th><th>ขาย</th><th></th></tr></thead><tbody>${gs.map(g=>`<tr data-id="${Number(g.id)}"><td><input class="g1" value="${esc(g.name)}"></td><td><input class="g2" value="${esc(g.currency)}"></td><td class="n"><input class="g3" type="number" step="0.0001" value="${esc(g.rate)}"></td><td class="n"><input class="g4" type="number" value="${esc(g.min_amount)}"></td><td class="n"><input class="g5" type="number" value="${esc(g.max_amount)}"></td><td class="n"><input class="g6" type="number" value="${esc(g.sort)}"></td><td>${cb('ga',g.active)}</td><td>${rowBtns}</td></tr>`).join('')}</tbody></table>`:'<div class="card empty">ยังไม่มีเกม</div>';
+}
+async function rowAction(e,kind){
+  const tr=e.target.closest('tr[data-id]'); if(!tr) return;
+  const id=Number(tr.dataset.id), v=c=>tr.querySelector(c);
+  if(e.target.closest('[data-save]')){
+    try{
+      if(kind==='bank') await rpc('admin_save_bank',{p_id:id,p_bank:v('.b1').value,p_account_no:v('.b2').value,p_account_name:v('.b3').value,p_promptpay:v('.b4').value,p_active:v('.ba').checked,p_sort:0});
+      else await rpc('admin_save_game',{p_id:id,p_name:v('.g1').value,p_currency:v('.g2').value,p_rate:Number(v('.g3').value),p_min:Math.floor(Number(v('.g4').value)),p_max:Math.floor(Number(v('.g5').value)),p_active:v('.ga').checked,p_sort:Math.floor(Number(v('.g6').value)||0)});
+      e.target.textContent='บันทึกแล้ว ✓'; banner(''); setTimeout(loadSettings,800);
+    }catch(err){ banner('บันทึกไม่สำเร็จ: '+errMsg(err)); }
+  }
+  const d=e.target.closest('[data-del]');
+  if(d){
+    if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>{d.dataset.sure='';d.textContent='ลบ'},3000);return}
+    try{ await rpc(kind==='bank'?'admin_delete_bank':'admin_delete_game',{p_id:id}); loadSettings(); }catch(err){ banner('ลบไม่สำเร็จ: '+errMsg(err)); }
+  }
+}
+$('#bkBox').addEventListener('click',e=>rowAction(e,'bank'));
+$('#gmBox').addEventListener('click',e=>rowAction(e,'game'));
 $('#sSave').onclick=async()=>{
   $('#sMsg').textContent='';
-  try{
-    await rpc('admin_save_settings',{p:{shop_name:$('#sName').value,bank_name:$('#sBank').value,account_no:$('#sAcc').value,account_name:$('#sAccName').value,promptpay:$('#sPP').value,notice:$('#sNotice').value,is_open:$('#sOpen').checked}});
-    $('#sMsg').textContent='บันทึกแล้ว ✓'; loadSettings();
-  }catch(e){ $('#sMsg').textContent=''; banner('บันทึกไม่สำเร็จ: '+errMsg(e)); }
+  try{ await rpc('admin_save_settings',{p:{shop_name:$('#sName').value,notice:$('#sNotice').value,is_open:$('#sOpen').checked}}); $('#sMsg').textContent='บันทึกแล้ว ✓'; loadSettings(); }
+  catch(e){ banner('บันทึกไม่สำเร็จ: '+errMsg(e)); }
 };
-$('#ptBox').addEventListener('click',async e=>{
-  const tr=e.target.closest('tr[data-pid]'); if(!tr) return;
-  const id=Number(tr.dataset.pid);
-  if(e.target.closest('[data-psave]')){
-    try{ await rpc('admin_save_product',{p_id:id,p_game:tr.querySelector('.pg').value,p_package:tr.querySelector('.pp').value,p_price:Number(tr.querySelector('.pr').value),p_active:tr.querySelector('.pa').checked,p_sort:Math.floor(Number(tr.querySelector('.ps').value)||0)}); e.target.textContent='บันทึกแล้ว ✓'; setTimeout(()=>loadSettings(),800);}
-    catch(err){ banner('บันทึกสินค้าไม่สำเร็จ: '+errMsg(err)); }
-  }
-  if(e.target.closest('[data-pdel]')){
-    const b=e.target.closest('[data-pdel]');
-    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>{b.dataset.sure='';b.textContent='ลบ'},3000);return}
-    try{ await rpc('admin_delete_product',{p_id:id}); loadSettings(); }catch(err){ banner('ลบไม่สำเร็จ: '+errMsg(err)); }
-  }
-});
-$('#aGo').onclick=async()=>{
-  const price=Number($('#aPrice').value);
-  if(!$('#aGame').value.trim()||!$('#aPk').value.trim()||!(price>=1)){banner('กรอกเกม แพ็กเกจ และราคาให้ครบ');return}
-  try{ await rpc('admin_save_product',{p_id:null,p_game:$('#aGame').value,p_package:$('#aPk').value,p_price:price,p_active:true,p_sort:0}); $('#aPk').value='';$('#aPrice').value=''; banner(''); loadSettings(); }
-  catch(e){ banner('เพิ่มไม่สำเร็จ: '+errMsg(e)); }
+$('#bGo').onclick=async()=>{
+  try{ await rpc('admin_save_bank',{p_id:null,p_bank:$('#bBank').value,p_account_no:$('#bNo').value,p_account_name:$('#bName').value,p_promptpay:$('#bPP').value,p_active:true,p_sort:0});
+    ['#bBank','#bNo','#bName','#bPP'].forEach(x=>$(x).value=''); banner(''); loadSettings(); }
+  catch(e){ banner('เพิ่มบัญชีไม่สำเร็จ: '+errMsg(e)); }
 };
-
-/* ---------- events ---------- */
-document.addEventListener('click',e=>{
-  const f=e.target.closest('[data-f]'); if(f){filter=f.dataset.f;renderOrders();return}
-  const b=e.target.closest('[data-a]'); if(!b) return;
-  const id=b.dataset.id; if(!okId(id)) return;
-  const m={paid:['paid','แอดมินยืนยันรับเงิน'],ok:['ok','แอดมินเติมเอง'],fail:['fail','แอดมินแจ้งล้มเหลว'],cancel:['cancel','แอดมินยกเลิก'],refund:['cancel','คืนเงินลูกค้า']}[b.dataset.a];
-  if(m) act('admin_set_status',{p_order_id:id,p_status:m[0],p_message:m[1]}, id+' → '+ST[m[0]]);
-});
-document.addEventListener('change',e=>{
-  const sel=e.target.closest('[data-sms]'); if(!sel||!sel.value) return;
-  const sid=Number(sel.dataset.sms), oid=sel.value; if(!okId(oid)||!Number.isInteger(sid)) return;
-  act('admin_match_sms',{p_sms_id:sid,p_order_id:oid},'จับคู่ SMS กับ '+oid+' แล้ว');
-});
-$('#q').addEventListener('input',()=>D&&renderOrders());
-$('#refresh').onclick=load;
-$('#nGo').onclick=async()=>{
-  const price=Math.floor(Number($('#nPrice').value)); if(!(price>=1)){$('#newRes').textContent='ใส่ราคาอย่างน้อย 1 บาท';return}
-  if(!$('#nUid').value.trim()||!$('#nPk').value.trim()){$('#newRes').textContent='ใส่ UID และแพ็กเกจให้ครบ';return}
-  const btn=$('#nGo'); btn.disabled=true; $('#newRes').textContent='กำลังสร้าง…';
-  try{
-    const o=await rpc('admin_create_order',{p_game:$('#nGame').value,p_package:$('#nPk').value.trim(),p_uid:$('#nUid').value.trim(),p_price:price,p_mode:$('#nMode').value}); $('#newRes').innerHTML=`สร้าง <b>${esc(o.id)}</b> แล้ว · ให้โอน <b>${baht(o.amount)} บาท</b> ภายใน 15 นาที`;
-    await load();
-  }catch(e){ $('#newRes').textContent='สร้างไม่สำเร็จ: '+errMsg(e); }
-  finally{ btn.disabled=false; }
+$('#gGo').onclick=async()=>{
+  try{ await rpc('admin_save_game',{p_id:null,p_name:$('#gName').value,p_currency:$('#gCur').value,p_rate:Number($('#gRate').value),p_min:Math.floor(Number($('#gMin').value)),p_max:Math.floor(Number($('#gMax').value)),p_active:true,p_sort:0});
+    ['#gName','#gCur','#gRate'].forEach(x=>$(x).value=''); banner(''); loadSettings(); }
+  catch(e){ banner('เพิ่มเกมไม่สำเร็จ: '+errMsg(e)); }
 };
 
 /* ---------- login ---------- */
