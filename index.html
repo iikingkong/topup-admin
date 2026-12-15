@@ -69,6 +69,7 @@ nav button[aria-current=true]{background:var(--acc);border-color:var(--acc);colo
     <button data-v="dash" aria-current="true">ภาพรวม</button>
     <button data-v="orders">ออเดอร์</button>
     <button data-v="sms">SMS <span id="smsBadge"></span></button>
+    <button data-v="settings">ตั้งค่า</button>
   </nav>
 </div></header>
 
@@ -167,6 +168,48 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
   <p class="note">SMS ที่ส่งต่อมาจากมือถือ · ยอดไม่ตรงออเดอร์ใด → เลือกจับคู่เองได้ (เฉพาะออเดอร์ที่รอชำระ)</p>
   <div class="card" style="margin-top:12px" id="smsList"></div>
 </section>
+
+<style>
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.set label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.set input,.set textarea,.pt input{min-height:44px;border:1px solid var(--ln);border-radius:10px;padding:0 10px;background:var(--card);font:inherit;font-size:16px;color:inherit}
+.set textarea{min-height:70px;padding:8px 10px;resize:vertical}
+.pt td input{width:100%}
+.pt td.n input{max-width:110px}
+.pt input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.okmsg{color:var(--ok);font-size:14px;margin-inline-start:8px}
+.shoplink{font-size:15px;margin:6px 0 0}
+.shoplink a{color:var(--acc);font-weight:700}
+</style>
+<section id="v-settings" hidden>
+  <h1>ตั้งค่าร้าน</h1>
+  <p class="shoplink">หน้าร้าน: <a href="https://iikingkong.github.io/topup/" target="_blank" rel="noopener">iikingkong.github.io/topup</a></p>
+  <h2>บัญชีรับเงิน</h2>
+  <div class="card">
+    <p class="note" style="margin:0 0 12px">ต้องเป็นบัญชีที่ SMS เงินเข้าส่งไปมือถือ Android ที่ตั้งส่งต่อ SMS ไว้ · หน้าร้านจะเปิดรับออเดอร์เมื่อกรอกเลขบัญชีและชื่อบัญชีแล้ว</p>
+    <div class="set">
+      <label>ชื่อร้าน<input id="sName"></label>
+      <label>ธนาคาร<input id="sBank" placeholder="เช่น กสิกรไทย"></label>
+      <label>เลขบัญชี<input id="sAcc" inputmode="numeric" placeholder="xxx-x-xxxxx-x"></label>
+      <label>ชื่อบัญชี<input id="sAccName"></label>
+      <label>พร้อมเพย์ (เบอร์/เลขบัตร ไม่บังคับ — มีแล้วหน้าร้านจะแสดง QR ยอดตรง)<input id="sPP" inputmode="numeric"></label>
+      <label>ประกาศหน้าร้าน (ไม่บังคับ)<textarea id="sNotice"></textarea></label>
+    </div>
+    <label class="sw" style="margin-top:8px"><input type="checkbox" id="sOpen"> เปิดรับออเดอร์</label>
+    <div><button class="pri" id="sSave">บันทึก</button><span class="okmsg" id="sMsg"></span></div>
+  </div>
+  <h2>สินค้า</h2>
+  <div id="ptBox"></div>
+  <div class="card" style="margin-top:12px">
+    <b>เพิ่มสินค้า</b>
+    <div class="set" style="margin-top:10px">
+      <label>เกม<input id="aGame" placeholder="เช่น ROV"></label>
+      <label>แพ็กเกจ<input id="aPk" placeholder="เช่น 115 คูปอง"></label>
+      <label>ราคา (บาท)<input id="aPrice" type="number" min="1" inputmode="decimal"></label>
+      <label>&nbsp;<button class="pri" id="aGo">เพิ่ม</button></label>
+    </div>
+  </div>
+</section>
 </main>
 </div>
 
@@ -226,7 +269,7 @@ async function act(fn,args,okMsg){
 }
 
 /* ---------- views ---------- */
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-current',x===b));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+view);render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-current',x===b));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+view);if(view==='settings')loadSettings();else render()});
 
 const expired=o=>o.status==='wait'&&D&&new Date(o.expires_at)<new Date(D.now);
 const stBadge=o=>expired(o)?'<span class="st exp">หมดเวลา</span>':`<span class="st ${esc(o.status)}">${esc(ST[o.status]||o.status)}</span>`;
@@ -277,7 +320,49 @@ function renderSms(){
   $('#smsBadge').textContent=un?'('+un+')':'';
 }
 
-function render(){ if(!D) return; renderSms(); if(view==='dash')renderDash(); if(view==='orders')renderOrders(); }
+function render(){ if(view==='settings') return; if(!D) return; renderSms(); if(view==='dash')renderDash(); if(view==='orders')renderOrders(); }
+
+/* ---------- settings ---------- */
+let SET=null;
+async function loadSettings(){
+  try{
+    SET=await rpc('admin_settings');
+    const s=SET.shop||{};
+    $('#sName').value=s.shop_name||''; $('#sBank').value=s.bank_name||''; $('#sAcc').value=s.account_no||'';
+    $('#sAccName').value=s.account_name||''; $('#sPP').value=s.promptpay||''; $('#sNotice').value=s.notice||''; $('#sOpen').checked=!!s.is_open;
+    renderProducts();
+  }catch(e){ banner('โหลดตั้งค่าไม่สำเร็จ: '+errMsg(e)); }
+}
+function renderProducts(){
+  const ps=(SET&&SET.products)||[];
+  $('#ptBox').innerHTML=ps.length?`<table class="stack pt"><thead><tr><th>เกม</th><th>แพ็กเกจ</th><th>ราคา</th><th>ลำดับ</th><th>ขาย</th><th></th></tr></thead><tbody>${ps.map(p=>`<tr data-pid="${Number(p.id)}"><td><input class="pg" value="${esc(p.game)}"></td><td><input class="pp" value="${esc(p.package)}"></td><td class="n"><input class="pr" type="number" min="1" step="0.01" value="${esc(p.price)}"></td><td class="n"><input class="ps" type="number" value="${esc(p.sort)}"></td><td><input class="pa" type="checkbox" ${p.active?'checked':''}></td><td><div class="act"><button data-psave>บันทึก</button><button data-pdel>ลบ</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="card empty">ยังไม่มีสินค้า</div>';
+}
+$('#sSave').onclick=async()=>{
+  $('#sMsg').textContent='';
+  try{
+    await rpc('admin_save_settings',{p:{shop_name:$('#sName').value,bank_name:$('#sBank').value,account_no:$('#sAcc').value,account_name:$('#sAccName').value,promptpay:$('#sPP').value,notice:$('#sNotice').value,is_open:$('#sOpen').checked}});
+    $('#sMsg').textContent='บันทึกแล้ว ✓'; loadSettings();
+  }catch(e){ $('#sMsg').textContent=''; banner('บันทึกไม่สำเร็จ: '+errMsg(e)); }
+};
+$('#ptBox').addEventListener('click',async e=>{
+  const tr=e.target.closest('tr[data-pid]'); if(!tr) return;
+  const id=Number(tr.dataset.pid);
+  if(e.target.closest('[data-psave]')){
+    try{ await rpc('admin_save_product',{p_id:id,p_game:tr.querySelector('.pg').value,p_package:tr.querySelector('.pp').value,p_price:Number(tr.querySelector('.pr').value),p_active:tr.querySelector('.pa').checked,p_sort:Math.floor(Number(tr.querySelector('.ps').value)||0)}); e.target.textContent='บันทึกแล้ว ✓'; setTimeout(()=>loadSettings(),800);}
+    catch(err){ banner('บันทึกสินค้าไม่สำเร็จ: '+errMsg(err)); }
+  }
+  if(e.target.closest('[data-pdel]')){
+    const b=e.target.closest('[data-pdel]');
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>{b.dataset.sure='';b.textContent='ลบ'},3000);return}
+    try{ await rpc('admin_delete_product',{p_id:id}); loadSettings(); }catch(err){ banner('ลบไม่สำเร็จ: '+errMsg(err)); }
+  }
+});
+$('#aGo').onclick=async()=>{
+  const price=Number($('#aPrice').value);
+  if(!$('#aGame').value.trim()||!$('#aPk').value.trim()||!(price>=1)){banner('กรอกเกม แพ็กเกจ และราคาให้ครบ');return}
+  try{ await rpc('admin_save_product',{p_id:null,p_game:$('#aGame').value,p_package:$('#aPk').value,p_price:price,p_active:true,p_sort:0}); $('#aPk').value='';$('#aPrice').value=''; banner(''); loadSettings(); }
+  catch(e){ banner('เพิ่มไม่สำเร็จ: '+errMsg(e)); }
+};
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
