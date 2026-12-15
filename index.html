@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>หลังบ้านเว็บเติมเกม</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#111,#ececec);--mut:light-dark(#61656b,#9a9ea5);--ln:light-dark(#d3d5d9,#2e3136);--acc:#ff4f00;--ok:light-dark(#11803d,#4ad47f);--bad:light-dark(#c0262d,#ff6b6b);--warn:light-dark(#a15c00,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--card);border-radius:10px;min-height:44px;padding:0 14px}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:#111}
+#login .box{width:min(100%,380px);background:var(--card);border-radius:18px;padding:28px 24px;border:1px solid var(--ln)}
+#login h1{font-size:30px;margin:0 0 4px}#login h1 i{color:var(--acc);font-style:normal}
+#login p{margin:0 0 18px;color:var(--mut);font-size:15px}
+#login label{display:grid;gap:6px;font-size:14px;color:var(--mut);margin-bottom:12px}
+#login input{min-height:48px;border:1px solid var(--ln);border-radius:10px;padding:0 12px;background:var(--bg)}
+#login button{width:100%;min-height:48px;margin-top:6px}
+#lErr{color:var(--bad);font-size:14px;min-height:20px;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+<div id="login" hidden>
+  <form class="box" id="lForm">
+    <h1>TopUp<i>.</i> Admin</h1>
+    <p>เข้าสู่ระบบหลังบ้าน</p>
+    <label>อีเมล<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>รหัสผ่าน<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <button class="pri" id="lGo" type="submit">เข้าสู่ระบบ</button>
+    <div id="lErr" role="alert"></div>
+  </form>
+</div>
+<div id="app" hidden>
+
+<style>
+header{background:#111;color:#f2f2f2}
+header .wrap{display:flex;align-items:center;gap:10px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+header b{font-size:18px}
+header b i{color:var(--acc);font-style:normal}
+nav{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}
+nav button{background:transparent;color:#cfd1d4;border-color:#333}
+nav button[aria-current=true]{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+#live{font-size:13px;color:#9a9ea5;display:flex;align-items:center;gap:8px}
+#live button{min-height:36px;background:transparent;color:#cfd1d4;border-color:#333;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block}
+.dot.on{background:#4ad47f}.dot.err{background:#ff6b6b}
+</style>
+<header><div class="wrap">
+  <b>TopUp<i>.</i> Admin</b>
+  <span id="live"><span class="dot" id="dot"></span><span id="stamp">กำลังเชื่อมต่อ…</span><button id="refresh">รีเฟรช</button><span id="who"></span><button id="logout">ออกจากระบบ</button></span>
+  <nav>
+    <button data-v="dash" aria-current="true">ภาพรวม</button>
+    <button data-v="orders">ออเดอร์</button>
+    <button data-v="sms">SMS <span id="smsBadge"></span></button>
+  </nav>
+</div></header>
+
+<style>
+main{padding:20px 0 48px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0 0 4px}
+h2{font-size:20px;margin:28px 0 12px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.banner{border:1px solid var(--acc);background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.banner[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:16px}
+.kpi small{color:var(--mut);font-size:14px}
+.kpi div{font-size:34px;font-weight:700;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.hot{background:#111;color:#f2f2f2;border-color:#111}
+.kpi.hot div{color:var(--acc)}.kpi.hot small,.kpi.hot span{color:#9a9ea5}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.bars .row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6em;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.bars .t{height:22px;background:var(--bg);border-radius:6px;overflow:hidden;display:flex}
+.bars .t i{display:block;height:100%;background:var(--ink)}
+.bars .t i.tv{background:repeating-linear-gradient(45deg,var(--mut) 0 4px,transparent 4px 8px)}
+.bars .row.now .t i:first-child{background:var(--acc)}
+.bars .v{text-align:end;font-variant-numeric:tabular-nums}
+.sw{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-size:15px}
+.sw input{width:20px;height:20px;accent-color:var(--acc)}
+.log{padding:7px 0;border-bottom:1px solid var(--ln);font-size:14px}.log:last-child{border:0}
+.log .num{color:var(--mut)}
+</style>
+<main class="wrap">
+<div class="banner" id="banner" hidden></div>
+
+<section id="v-dash">
+  <h1 id="dashTitle">ภาพรวมวันนี้</h1>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div><h2>ยอดขาย 7 วัน</h2><div class="card bars" id="week"></div></div>
+    <div><h2>กิจกรรมล่าสุด</h2><div class="card" id="log"></div></div>
+  </div>
+</section>
+
+<style>
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.tools input,.tools select{flex:1 1 180px;min-height:44px;border:1px solid var(--ln);border-radius:10px;padding:0 12px;background:var(--card)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:38px;font-size:14px;border-radius:99px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+th,td{padding:10px 12px;text-align:start;border-bottom:1px solid var(--ln);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:500;background:var(--bg)}
+td .sub{display:block;font-size:13px;color:var(--mut)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:500;border:1px solid currentColor;white-space:nowrap}
+.st.wait{color:var(--mut)}.st.paid{color:var(--warn)}.st.run{color:var(--acc)}.st.ok{color:var(--ok)}.st.fail{color:var(--bad)}.st.cancel,.st.exp{color:var(--mut)}
+.tag{font-size:12px;padding:1px 6px;border-radius:5px;background:var(--bg);margin-inline-start:4px;white-space:nowrap}
+.tag.t{color:var(--acc)}
+.act{display:flex;gap:6px;flex-wrap:wrap}
+.act button{min-height:38px;font-size:14px;padding:0 10px}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+details.card summary{cursor:pointer;font-weight:700;min-height:28px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin-top:12px}
+.form label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.form input,.form select{min-height:44px;border:1px solid var(--ln);border-radius:10px;padding:0 10px;background:var(--card)}
+#newRes{margin-top:10px;font-size:15px}
+#newRes b{color:var(--acc);font-size:22px}
+</style>
+<section id="v-orders" hidden>
+  <h1>ออเดอร์</h1>
+  <details class="card" style="margin-top:12px">
+    <summary>+ สร้างออเดอร์ (ลูกค้าสั่งทางแชท)</summary>
+    <div class="form">
+      <label>เกม<select id="nGame"><option>ROV</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option><option>Valorant</option></select></label>
+      <label>แพ็กเกจ<input id="nPk" value="115 คูปอง"></label>
+      <label>UID ผู้เล่น<input id="nUid" placeholder="UID ในเกม"></label>
+      <label>ราคา (บาท)<input id="nPrice" type="number" min="1" step="1" value="35" inputmode="numeric"></label>
+      <label>โหมด<select id="nMode"><option value="manual">แมนนวล (แอดมินเติมเอง)</option><option value="auto">ออโต้ (ผ่าน API)</option></select></label>
+      <label>&nbsp;<button class="pri" id="nGo">สร้างออเดอร์</button></label>
+    </div>
+    <div id="newRes"></div>
+  </details>
+  <div class="tools"><input id="q" type="search" placeholder="ค้นหาเลขออเดอร์ / UID / เกม"></div>
+  <div class="chips" id="filters"></div>
+  <div style="margin-top:12px" id="ordersBox"></div>
+</section>
+
+<style>
+.sms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--ln)}
+.sms:last-child{border:0}
+.sms p{margin:0;font-size:15px;overflow-wrap:anywhere}
+.sms .sub{font-size:13px;color:var(--mut)}
+.sms select{min-height:38px;border:1px solid var(--ln);border-radius:8px;background:var(--card);max-width:220px}
+.r-matched,.r-test{color:var(--ok)}.r-unmatched{color:var(--warn)}.r-no_amount{color:var(--mut)}
+</style>
+<section id="v-sms" hidden>
+  <h1>SMS ธนาคาร</h1>
+  <p class="note">SMS ที่ส่งต่อมาจากมือถือ · ยอดไม่ตรงออเดอร์ใด → เลือกจับคู่เองได้ (เฉพาะออเดอร์ที่รอชำระ)</p>
+  <div class="card" style="margin-top:12px" id="smsList"></div>
+</section>
+</main>
+</div>
+
+<script>
+{
+const SB_URL='https://cxdfrzgprbyjvpysqawi.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZGZyemdwcmJ5anZweXNxYXdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE3NzYsImV4cCI6MjExMjgyNzc3Nn0.KnFkUB4_bMyGeQytXhceFUiuFyy5TIAXyPR8M9wKK58'; // anon key: เปิดเผยได้ ข้อมูลถูกล็อกด้วยสิทธิ์แอดมิน
+const ST={wait:'รอชำระ',paid:'ชำระแล้ว',run:'กำลังเติม',ok:'สำเร็จ',fail:'ล้มเหลว',cancel:'ยกเลิก'};
+const RES={matched:'จับคู่แล้ว',unmatched:'ไม่ตรงออเดอร์',no_amount:'ไม่ใช่เงินเข้า'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const baht=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const TZ={timeZone:'Asia/Bangkok'};
+const tm=t=>new Date(t).toLocaleTimeString('th-TH',{...TZ,hour:'2-digit',minute:'2-digit'});
+const dt=t=>new Date(t).toLocaleDateString('th-TH',{...TZ,day:'numeric',month:'short'})+' '+tm(t);
+const dayTH=t=>new Date(t).toLocaleDateString('en-CA',TZ);
+const okId=id=>/^TP\d+$/.test(id);
+
+let D=null,view='dash',filter='all',busy=false,timer=null;
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+
+const errMsg=e=>{const m=(e&&(e.message||e.error_description))||String(e);
+  if(/Invalid login credentials/i.test(m)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if(/Email not confirmed/i.test(m)) return 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล';
+  if(/JWT|session/i.test(m)) return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
+  return m;};
+async function rpc(fn,args){
+  const {data,error}=await sb.rpc(fn,args||{});
+  if(error) throw error;
+  return data;
+}
+function setStatus(kind,msg){
+  $('#dot').className='dot '+(kind||'');
+  $('#stamp').textContent=msg;
+}
+function banner(msg){const b=$('#banner');b.hidden=!msg;b.textContent=msg||''}
+
+function accept(d){
+  if(!d||!d.orders) throw new Error('รูปแบบข้อมูลไม่ถูกต้อง');
+  D=d; banner('');
+  setStatus('on','อัปเดต '+new Date().toLocaleTimeString('th-TH',{...TZ}));
+  render();
+}
+async function load(){
+  try{ setStatus('', 'กำลังโหลด…'); accept(await rpc('admin_dashboard')); }
+  catch(e){
+    setStatus('err','โหลดไม่สำเร็จ');
+    if(e&&e.code==='42501'){ await sb.auth.signOut(); showLogin('บัญชีนี้ไม่มีสิทธิ์แอดมิน'); return; }
+    banner('โหลดข้อมูลไม่สำเร็จ: '+errMsg(e));
+  }
+}
+async function act(fn,args,okMsg){
+  if(busy) return; busy=true; document.body.style.cursor='wait';
+  try{ await rpc(fn,args); if(okMsg) setStatus('on',okMsg); await load(); }
+  catch(e){ banner('ทำรายการไม่สำเร็จ: '+errMsg(e)); }
+  finally{ busy=false; document.body.style.cursor=''; }
+}
+
+/* ---------- views ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-current',x===b));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+view);render()});
+
+const expired=o=>o.status==='wait'&&D&&new Date(o.expires_at)<new Date(D.now);
+const stBadge=o=>expired(o)?'<span class="st exp">หมดเวลา</span>':`<span class="st ${esc(o.status)}">${esc(ST[o.status]||o.status)}</span>`;
+
+function renderDash(){
+  const today=dayTH(D.now);
+  const td=D.orders.filter(o=>dayTH(o.created_at)===today);
+  const ok=td.filter(o=>o.status==='ok'), rev=ok.reduce((a,o)=>a+Number(o.amount),0);
+  const need=D.orders.filter(o=>o.status==='paid'||o.status==='fail').length;
+  const unm=D.sms.filter(s=>s.result==='unmatched').length;
+  const wait=D.orders.filter(o=>o.status==='wait'&&!expired(o)).length;
+  $('#dashTitle').textContent='วันนี้ขายได้ '+baht(rev)+' บาท';
+  $('#kpis').innerHTML=[
+    ['hot','ยอดขายวันนี้ (สำเร็จ)',baht(rev),ok.length+' ออเดอร์'],
+    ['','รอลูกค้าโอน',wait,'ออเดอร์ที่ยังไม่หมดเวลา'],
+    ['','รอแอดมินจัดการ',need,'ชำระแล้วรอเติม + ล้มเหลว'],
+    ['','SMS ไม่ตรงออเดอร์',unm,'เข้าแท็บ SMS เพื่อจับคู่เอง']
+  ].map(k=>`<div class="card kpi ${k[0]}"><small>${k[1]}</small><div>${k[2]}</div><span>${esc(k[3])}</span></div>`).join('');
+  const w=D.week||[], mx=Math.max(1,...w.map(x=>Number(x.rv)));
+  $('#week').innerHTML=w.map(x=>{const rv=Number(x.rv),now=x.dy===today;
+    const lab=now?'วันนี้':new Date(x.dy+'T12:00:00+07:00').toLocaleDateString('th-TH',{...TZ,weekday:'short',day:'numeric'});
+    return `<div class="row${now?' now':''}"><span>${lab}</span><div class="t"><i style="width:${rv/mx*100}%"></i></div><span class="v">${baht(rv)}</span></div>`}).join('');
+  $('#log').innerHTML=D.logs.length?D.logs.map(l=>`<div class="log"><span class="num">${esc(dt(l.created_at))}</span> · <b>${esc(l.order_id||'')}</b> ${esc(l.message)}</div>`).join(''):'<div class="empty">ยังไม่มีกิจกรรม</div>';
+}
+
+function renderOrders(){
+  const counts={all:D.orders.length};D.orders.forEach(o=>{const k=expired(o)?'exp':o.status;counts[k]=(counts[k]||0)+1});
+  $('#filters').innerHTML=[['all','ทั้งหมด'],...Object.entries(ST),['exp','หมดเวลา']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} ${counts[k]||0}</button>`).join('');
+  const q=$('#q').value.trim().toLowerCase();
+  const list=D.orders.filter(o=>{const k=expired(o)?'exp':o.status;return (filter==='all'||k===filter)&&(!q||(o.id+' '+o.player_uid+' '+o.game).toLowerCase().includes(q))});
+  if(!list.length){$('#ordersBox').innerHTML='<div class="card empty">ไม่พบออเดอร์</div>';return}
+  $('#ordersBox').innerHTML=`<table class="stack"><thead><tr><th>ออเดอร์</th><th>เกม / แพ็กเกจ</th><th>UID</th><th>ยอด (บ.)</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${list.map(o=>{
+    const id=esc(o.id); let a='';
+    if(o.status==='wait'&&!expired(o)) a=`<button data-a="paid" data-id="${id}">ยืนยันรับเงิน</button><button data-a="cancel" data-id="${id}">ยกเลิก</button>`;
+    if(o.status==='paid') a=`<button class="pri" data-a="ok" data-id="${id}">เติมแล้ว</button><button data-a="refund" data-id="${id}">คืนเงิน</button>`;
+    if(o.status==='fail') a=`<button class="pri" data-a="ok" data-id="${id}">เติมเองแล้ว</button><button data-a="refund" data-id="${id}">คืนเงิน</button>`;
+    if(o.status==='run') a=`<button data-a="ok" data-id="${id}">เติมแล้ว</button><button data-a="fail" data-id="${id}">ล้มเหลว</button>`;
+    return `<tr><td><b>${id}</b><span class="sub">${esc(dt(o.created_at))}</span></td><td>${esc(o.game)}<span class="sub">${esc(o.package)}<span class="tag">${o.mode==='auto'?'ออโต้':'แมนนวล'}</span></span></td><td class="num">${esc(o.player_uid)}</td><td class="num">${baht(o.amount)}</td><td>${stBadge(o)}${o.note?`<span class="sub">${esc(o.note)}</span>`:''}</td><td><div class="act">${a}</div></td></tr>`}).join('')}</tbody></table>`;
+}
+
+function renderSms(){
+  const waits=D.orders.filter(o=>o.status==='wait'&&!expired(o));
+  $('#smsList').innerHTML=D.sms.length?D.sms.map(s=>{
+    const canMatch=s.result==='unmatched'||(s.result==='no_amount'&&!s.order_id);
+    const right=s.order_id?`<span class="st ok">${esc(s.order_id)}</span>`:(canMatch&&waits.length?`<select data-sms="${Number(s.id)}" aria-label="จับคู่กับออเดอร์"><option value="">จับคู่เอง…</option>${waits.map(o=>`<option value="${esc(o.id)}">${esc(o.id)} · ${baht(o.amount)}</option>`).join('')}</select>`:'');
+    return `<div class="sms"><div><p><b>${esc(s.sender||'-')}</b> · ${esc(s.body)}</p><span class="sub">${esc(dt(s.created_at))} · ยอด ${s.amount==null?'-':baht(s.amount)} · <span class="r-${esc(s.result)}">${esc(RES[s.result]||s.result||'')}</span></span></div><div>${right}</div></div>`}).join(''):'<div class="empty">ยังไม่มี SMS</div>';
+  const un=D.sms.filter(s=>s.result==='unmatched').length;
+  $('#smsBadge').textContent=un?'('+un+')':'';
+}
+
+function render(){ if(!D) return; renderSms(); if(view==='dash')renderDash(); if(view==='orders')renderOrders(); }
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-f]'); if(f){filter=f.dataset.f;renderOrders();return}
+  const b=e.target.closest('[data-a]'); if(!b) return;
+  const id=b.dataset.id; if(!okId(id)) return;
+  const m={paid:['paid','แอดมินยืนยันรับเงิน'],ok:['ok','แอดมินเติมเอง'],fail:['fail','แอดมินแจ้งล้มเหลว'],cancel:['cancel','แอดมินยกเลิก'],refund:['cancel','คืนเงินลูกค้า']}[b.dataset.a];
+  if(m) act('admin_set_status',{p_order_id:id,p_status:m[0],p_message:m[1]}, id+' → '+ST[m[0]]);
+});
+document.addEventListener('change',e=>{
+  const sel=e.target.closest('[data-sms]'); if(!sel||!sel.value) return;
+  const sid=Number(sel.dataset.sms), oid=sel.value; if(!okId(oid)||!Number.isInteger(sid)) return;
+  act('admin_match_sms',{p_sms_id:sid,p_order_id:oid},'จับคู่ SMS กับ '+oid+' แล้ว');
+});
+$('#q').addEventListener('input',()=>D&&renderOrders());
+$('#refresh').onclick=load;
+$('#nGo').onclick=async()=>{
+  const price=Math.floor(Number($('#nPrice').value)); if(!(price>=1)){$('#newRes').textContent='ใส่ราคาอย่างน้อย 1 บาท';return}
+  if(!$('#nUid').value.trim()||!$('#nPk').value.trim()){$('#newRes').textContent='ใส่ UID และแพ็กเกจให้ครบ';return}
+  const btn=$('#nGo'); btn.disabled=true; $('#newRes').textContent='กำลังสร้าง…';
+  try{
+    const o=await rpc('admin_create_order',{p_game:$('#nGame').value,p_package:$('#nPk').value.trim(),p_uid:$('#nUid').value.trim(),p_price:price,p_mode:$('#nMode').value}); $('#newRes').innerHTML=`สร้าง <b>${esc(o.id)}</b> แล้ว · ให้โอน <b>${baht(o.amount)} บาท</b> ภายใน 15 นาที`;
+    await load();
+  }catch(e){ $('#newRes').textContent='สร้างไม่สำเร็จ: '+errMsg(e); }
+  finally{ btn.disabled=false; }
+};
+
+/* ---------- login ---------- */
+function showLogin(msg){
+  clearInterval(timer); timer=null; D=null;
+  $('#app').hidden=true; $('#login').hidden=false;
+  $('#lErr').textContent=msg||'';
+  setTimeout(()=>$('#lEmail').focus(),0);
+}
+async function showApp(session){
+  $('#login').hidden=true; $('#app').hidden=false;
+  $('#who').textContent=session.user.email||'';
+  await load();
+  clearInterval(timer);
+  timer=setInterval(()=>{ if(!busy&&!document.hidden) load(); },20000);
+}
+$('#lForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('#lGo'); btn.disabled=true; $('#lErr').textContent='';
+  try{
+    const {data,error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
+    if(error) throw error;
+    $('#lPass').value='';
+    await showApp(data.session);
+  }catch(err){ $('#lErr').textContent=errMsg(err); }
+  finally{ btn.disabled=false; }
+});
+$('#logout').onclick=async()=>{ await sb.auth.signOut(); showLogin(''); };
+sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_OUT') showLogin(''); });
+(async()=>{
+  const {data}=await sb.auth.getSession();
+  if(data.session) showApp(data.session); else showLogin('');
+})();
+}
+</script>
+</body>
+</html>
