@@ -224,6 +224,22 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
       <label>&nbsp;<button class="pri" id="gGo">เพิ่มเกม</button></label>
     </div>
   </div>
+
+  <h2>โปรโมชัน (แบนเนอร์ด้านล่างหน้าร้าน)</h2>
+  <p class="note" style="margin:-4px 0 10px">ไม่ใส่รูป = ระบบออกแบบแบนเนอร์สีให้อัตโนมัติ · ใส่ลิงก์รูป (https://) ได้ถ้ามีรูปที่มีสิทธิ์ใช้ · โปรหมดอายุจะซ่อนเอง</p>
+  <div id="prBox"></div>
+  <div class="card" style="margin-top:12px">
+    <b>เพิ่มโปรโมชัน</b>
+    <div class="set" style="margin-top:10px">
+      <label>เกม (ไม่บังคับ)<input id="prGame" placeholder="เช่น ROV"></label>
+      <label>หัวข้อ<input id="prTitle" placeholder="เช่น เติมครบ 300 รับโบนัส +5%"></label>
+      <label>รายละเอียด<input id="prDetail"></label>
+      <label>สี<input id="prColor" type="color" value="#ff4f00" style="padding:4px"></label>
+      <label>ลิงก์รูป (ไม่บังคับ)<input id="prImg" placeholder="https://..."></label>
+      <label>หมดเขต (ไม่บังคับ)<input id="prEnd" type="date"></label>
+      <label>&nbsp;<button class="pri" id="prGo">เพิ่มโปรโมชัน</button></label>
+    </div>
+  </div>
 </section>
 </main>
 </div>
@@ -344,7 +360,7 @@ async function loadSettings(){
     SET=await rpc('admin_settings');
     const s=SET.shop||{};
     $('#sName').value=s.shop_name||''; $('#sNotice').value=s.notice||''; $('#sOpen').checked=!!s.is_open;
-    renderBanks(); renderGames();
+    renderBanks(); renderGames(); renderPromosAdmin();
   }catch(e){ banner('โหลดตั้งค่าไม่สำเร็จ: '+errMsg(e)); }
 }
 const cb=(cls,v)=>`<input class="${cls}" type="checkbox" ${v?'checked':''}>`;
@@ -389,6 +405,30 @@ $('#gGo').onclick=async()=>{
   try{ await rpc('admin_save_game',{p_id:null,p_name:$('#gName').value,p_currency:$('#gCur').value,p_rate:Number($('#gRate').value),p_min:Math.floor(Number($('#gMin').value)),p_max:Math.floor(Number($('#gMax').value)),p_active:true,p_sort:0});
     ['#gName','#gCur','#gRate'].forEach(x=>$(x).value=''); banner(''); loadSettings(); }
   catch(e){ banner('เพิ่มเกมไม่สำเร็จ: '+errMsg(e)); }
+};
+
+
+function renderPromosAdmin(){
+  const ps=(SET&&SET.promos)||[];
+  $('#prBox').innerHTML=ps.length?`<table class="stack pt"><thead><tr><th>เกม</th><th>หัวข้อ</th><th>รายละเอียด</th><th>สี</th><th>ลิงก์รูป</th><th>หมดเขต</th><th>แสดง</th><th></th></tr></thead><tbody>${ps.map(p=>`<tr data-id="${Number(p.id)}"><td><input class="p1" value="${esc(p.game)}"></td><td><input class="p2" value="${esc(p.title)}"></td><td><input class="p3" value="${esc(p.detail)}"></td><td class="n"><input class="p4" type="color" value="${esc(p.color)}" style="padding:4px"></td><td><input class="p5" value="${esc(p.image_url)}"></td><td class="n"><input class="p6" type="date" value="${esc(p.ends_at||'')}"></td><td>${cb('pa',p.active)}</td><td>${rowBtns}</td></tr>`).join('')}</tbody></table>`:'<div class="card empty">ยังไม่มีโปรโมชัน</div>';
+}
+$('#prBox').addEventListener('click',async e=>{
+  const tr=e.target.closest('tr[data-id]'); if(!tr) return;
+  const id=Number(tr.dataset.id), v=c=>tr.querySelector(c);
+  if(e.target.closest('[data-save]')){
+    try{ await rpc('admin_save_promo',{p_id:id,p_game:v('.p1').value,p_title:v('.p2').value,p_detail:v('.p3').value,p_color:v('.p4').value,p_image_url:v('.p5').value,p_ends_at:v('.p6').value||null,p_active:v('.pa').checked,p_sort:0}); e.target.textContent='บันทึกแล้ว ✓'; banner(''); setTimeout(loadSettings,800); }
+    catch(err){ banner('บันทึกไม่สำเร็จ: '+errMsg(err)); }
+  }
+  const d=e.target.closest('[data-del]');
+  if(d){
+    if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>{d.dataset.sure='';d.textContent='ลบ'},3000);return}
+    try{ await rpc('admin_delete_promo',{p_id:id}); loadSettings(); }catch(err){ banner('ลบไม่สำเร็จ: '+errMsg(err)); }
+  }
+});
+$('#prGo').onclick=async()=>{
+  try{ await rpc('admin_save_promo',{p_id:null,p_game:$('#prGame').value,p_title:$('#prTitle').value,p_detail:$('#prDetail').value,p_color:$('#prColor').value,p_image_url:$('#prImg').value,p_ends_at:$('#prEnd').value||null,p_active:true,p_sort:0});
+    ['#prGame','#prTitle','#prDetail','#prImg','#prEnd'].forEach(x=>$(x).value=''); banner(''); loadSettings(); }
+  catch(e){ banner('เพิ่มโปรไม่สำเร็จ: '+errMsg(e)); }
 };
 
 /* ---------- login ---------- */
