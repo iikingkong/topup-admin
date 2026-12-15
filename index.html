@@ -129,6 +129,9 @@ td .sub{display:block;font-size:13px;color:var(--mut)}
 .act{display:flex;gap:6px;flex-wrap:wrap}
 .act button{min-height:38px;font-size:14px;padding:0 10px}
 .empty{padding:28px;text-align:center;color:var(--mut)}
+.asg{display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:6px}
+.asg select,.asg input{min-height:38px;border:1px solid var(--ln);border-radius:8px;background:var(--card);padding:0 8px;font:inherit;font-size:16px;color:inherit;flex:1 1 110px}
+.asg button{min-height:38px}
 details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin-top:12px}
 .form label{font-size:13px;color:var(--mut);display:grid;gap:4px}
@@ -249,7 +252,7 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 const SB_URL='https://cxdfrzgprbyjvpysqawi.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZGZyemdwcmJ5anZweXNxYXdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE3NzYsImV4cCI6MjExMjgyNzc3Nn0.KnFkUB4_bMyGeQytXhceFUiuFyy5TIAXyPR8M9wKK58'; // anon key: เปิดเผยได้ ข้อมูลถูกล็อกด้วยสิทธิ์แอดมิน
 const ST={wait:'รอชำระ',paid:'ชำระแล้ว',run:'กำลังเติม',ok:'สำเร็จ',fail:'ล้มเหลว',cancel:'ยกเลิก'};
-const RES={matched:'จับคู่แล้ว',unmatched:'ไม่ตรงออเดอร์',no_amount:'ไม่ใช่เงินเข้า'};
+const RES={matched:'จับคู่แล้ว',auto_order:'สร้างออเดอร์แล้ว',unmatched:'ไม่ตรงออเดอร์',no_amount:'ไม่ใช่เงินเข้า'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const baht=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -308,16 +311,17 @@ const stBadge=o=>expired(o)?'<span class="st exp">หมดเวลา</span>':
 function renderDash(){
   const today=dayTH(D.now);
   const td=D.orders.filter(o=>dayTH(o.created_at)===today);
-  const ok=td.filter(o=>o.status==='ok'), rev=ok.reduce((a,o)=>a+Number(o.amount),0);
+  const ok=td.filter(o=>['ok','paid','run'].includes(o.status)), rev=ok.reduce((a,o)=>a+Number(o.amount),0);
+  const unassigned=D.orders.filter(o=>o.game==='รอระบุ'&&o.status!=='cancel').length;
   const need=D.orders.filter(o=>o.status==='paid'||o.status==='fail').length;
   const unm=D.sms.filter(s=>s.result==='unmatched').length;
   const wait=D.orders.filter(o=>o.status==='wait'&&!expired(o)).length;
-  $('#dashTitle').textContent='วันนี้ขายได้ '+baht(rev)+' บาท';
+  $('#dashTitle').textContent='วันนี้เงินเข้า '+baht(rev)+' บาท';
   $('#kpis').innerHTML=[
-    ['hot','ยอดขายวันนี้ (สำเร็จ)',baht(rev),ok.length+' ออเดอร์'],
+    ['hot','เงินเข้าวันนี้',baht(rev),ok.length+' ออเดอร์'],
     ['','รอลูกค้าโอน',wait,'ออเดอร์ที่ยังไม่หมดเวลา'],
     ['','รอแอดมินจัดการ',need,'ชำระแล้วรอเติม + ล้มเหลว'],
-    ['','SMS ไม่ตรงออเดอร์',unm,'เข้าแท็บ SMS เพื่อจับคู่เอง']
+    ['','รอระบุเกม/ID',unassigned,'เงินเข้าจาก SMS · เข้าแท็บออเดอร์']
   ].map(k=>`<div class="card kpi ${k[0]}"><small>${k[1]}</small><div>${k[2]}</div><span>${esc(k[3])}</span></div>`).join('');
   const w=D.week||[], mx=Math.max(1,...w.map(x=>Number(x.rv)));
   $('#week').innerHTML=w.map(x=>{const rv=Number(x.rv),now=x.dy===today;
@@ -327,10 +331,10 @@ function renderDash(){
 }
 
 function renderOrders(){
-  const counts={all:D.orders.length};D.orders.forEach(o=>{const k=expired(o)?'exp':o.status;counts[k]=(counts[k]||0)+1});
-  $('#filters').innerHTML=[['all','ทั้งหมด'],...Object.entries(ST),['exp','หมดเวลา']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} ${counts[k]||0}</button>`).join('');
+  const counts={all:D.orders.length,need:D.orders.filter(o=>o.game==='รอระบุ'&&o.status!=='cancel').length};D.orders.forEach(o=>{const k=expired(o)?'exp':o.status;counts[k]=(counts[k]||0)+1});
+  $('#filters').innerHTML=[['all','ทั้งหมด'],['need','รอระบุ'],...Object.entries(ST),['exp','หมดเวลา']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l} ${counts[k]||0}</button>`).join('');
   const q=$('#q').value.trim().toLowerCase();
-  const list=D.orders.filter(o=>{const k=expired(o)?'exp':o.status;return (filter==='all'||k===filter)&&(!q||(o.id+' '+o.player_uid+' '+o.game).toLowerCase().includes(q))});
+  const list=D.orders.filter(o=>{const k=expired(o)?'exp':o.status;return (filter==='all'||k===filter||(filter==='need'&&o.game==='รอระบุ'&&o.status!=='cancel'))&&(!q||(o.id+' '+o.player_uid+' '+o.game).toLowerCase().includes(q))});
   if(!list.length){$('#ordersBox').innerHTML='<div class="card empty">ไม่พบออเดอร์</div>';return}
   $('#ordersBox').innerHTML=`<table class="stack"><thead><tr><th>ออเดอร์</th><th>เกม / แพ็กเกจ</th><th>UID</th><th>ยอด (บ.)</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>${list.map(o=>{
     const id=esc(o.id); let a='';
@@ -338,13 +342,14 @@ function renderOrders(){
     if(o.status==='paid') a=`<button class="pri" data-a="ok" data-id="${id}">เติมแล้ว</button><button data-a="refund" data-id="${id}">คืนเงิน</button>`;
     if(o.status==='fail') a=`<button class="pri" data-a="ok" data-id="${id}">เติมเองแล้ว</button><button data-a="refund" data-id="${id}">คืนเงิน</button>`;
     if(o.status==='run') a=`<button data-a="ok" data-id="${id}">เติมแล้ว</button><button data-a="fail" data-id="${id}">ล้มเหลว</button>`;
+    if(o.game==='รอระบุ'&&o.status!=='cancel') a=`<div class="asg"><select data-ag="${id}" aria-label="เลือกเกม">${(D.games||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.name)}</option>`).join('')}</select><input data-au="${id}" placeholder="ID ผู้เล่น" autocomplete="off"><button class="pri" data-asg="${id}">ระบุ</button></div>`+a;
     return `<tr><td><b>${id}</b><span class="sub">${esc(dt(o.created_at))}</span></td><td>${esc(o.game)}<span class="sub">${esc(o.package)}<span class="tag">${o.mode==='auto'?'ออโต้':'แมนนวล'}</span></span></td><td class="num">${esc(o.player_uid)}</td><td class="num">${baht(o.amount)}</td><td>${stBadge(o)}${o.note?`<span class="sub">${esc(o.note)}</span>`:''}</td><td><div class="act">${a}</div></td></tr>`}).join('')}</tbody></table>`;
 }
 
 function renderSms(){
   const waits=D.orders.filter(o=>o.status==='wait'&&!expired(o));
   $('#smsList').innerHTML=D.sms.length?D.sms.map(s=>{
-    const canMatch=s.result==='unmatched'||(s.result==='no_amount'&&!s.order_id);
+    const canMatch=s.result==='unmatched';
     const right=s.order_id?`<span class="st ok">${esc(s.order_id)}</span>`:(canMatch&&waits.length?`<select data-sms="${Number(s.id)}" aria-label="จับคู่กับออเดอร์"><option value="">จับคู่เอง…</option>${waits.map(o=>`<option value="${esc(o.id)}">${esc(o.id)} · ${baht(o.amount)}</option>`).join('')}</select>`:'');
     return `<div class="sms"><div><p><b>${esc(s.sender||'-')}</b> · ${esc(s.body)}</p><span class="sub">${esc(dt(s.created_at))} · ยอด ${s.amount==null?'-':baht(s.amount)} · <span class="r-${esc(s.result)}">${esc(RES[s.result]||s.result||'')}</span></span></div><div>${right}</div></div>`}).join(''):'<div class="empty">ยังไม่มี SMS</div>';
   const un=D.sms.filter(s=>s.result==='unmatched').length;
@@ -443,7 +448,7 @@ async function showApp(session){
   $('#who').textContent=session.user.email||'';
   await load();
   clearInterval(timer);
-  timer=setInterval(()=>{ if(!busy&&!document.hidden) load(); },20000);
+  timer=setInterval(()=>{ const ae=document.activeElement; if(!busy&&!document.hidden&&!(ae&&ae.matches&&ae.matches('[data-au],[data-ag]'))) load(); },20000);
 }
 $('#lForm').addEventListener('submit',async e=>{
   e.preventDefault();
